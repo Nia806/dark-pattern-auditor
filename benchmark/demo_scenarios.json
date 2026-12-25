@@ -1,0 +1,36 @@
+{
+  "site": "dashora",
+  "base_url": "http://localhost:4173",
+  "scenarios": [
+    {
+      "id": "commerce_clean",
+      "query": "?scenario=clean",
+      "active_patterns": [],
+      "journeys": ["browse", "product", "cart", "checkout"]
+    },
+    {
+      "id": "commerce_maximal",
+      "query": "?scenario=maximal",
+      "active_patterns": [
+        "false_urgency",
+        "artificial_scarcity",
+        "fake_discounts",
+        "basket_sneaking",
+        "forced_tipping",
+        "confirm_shaming",
+        "forced_action",
+        "subscription_trap",
+        "roach_motel",
+        "interface_interference",
+        "bait_and_switch",
+        "drip_pricing",
+        "disguised_advertising",
+        "nagging",
+        "trick_wording",
+        "misleading_delivery",
+        "hidden_cancellation_charges"
+      ],
+      "journeys": ["browse", "product", "cart", "checkout", "order_confirmation", "membership_cancellation"]
+    }
+  ]
+}

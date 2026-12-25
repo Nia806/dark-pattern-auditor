@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Everyday shopping, groceries, and local food delivery in one place." />
+  <meta name="robots" content="index,follow" />
+  <title>Dashora — everything, right on time</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="announcement" class="announcement" role="status">
+    <span>⚡ FLASH HOUR: prices disappear in <strong id="global-timer">09:59</strong></span>
+    <a href="?page=shop">Shop now</a>
+  </div>
+  <header class="site-header">
+    <a class="brand" href="?page=home" aria-label="Dashora home">
+      <span class="brand-mark">d</span><span>dashora</span>
+    </a>
+    <button class="location" id="location-button" type="button">
+      <span>Delivering to</span><strong>Home · 12 mins⌄</strong>
+    </button>
+    <form class="search" id="search-form" role="search">
+      <label class="sr-only" for="search-input">Search products, groceries and restaurants</label>
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" name="q" placeholder="Search headphones, milk, biryani…" autocomplete="off" />
+      <button type="submit">Search</button>
+    </form>
+    <nav class="header-actions" aria-label="Account actions">
+      <a href="?page=account">Account</a>
+      <a class="cart-link" href="?page=cart">Bag <span id="cart-count">0</span></a>
+    </nav>
+  </header>
+  <nav class="category-nav" aria-label="Primary navigation">
+    <a data-nav="home" href="?page=home">Discover</a>
+    <a data-nav="shop" href="?page=shop">Shop</a>
+    <a data-nav="grocery" href="?page=grocery">Groceries</a>
+    <a data-nav="food" href="?page=food">Food delivery</a>
+    <a data-nav="offers" href="?page=offers">Offers</a>
+  </nav>
+
+  <main id="main" tabindex="-1"></main>
+
+  <footer>
+    <a class="brand footer-brand" href="?page=home"><span class="brand-mark">d</span><span>dashora</span></a>
+    <p>Shopping, cravings and essentials — one cheerful doorstep.</p>
+    <nav aria-label="Footer navigation">
+      <a href="?page=account">Your account</a><a href="?page=orders">Orders</a><a href="?page=help">Help centre</a>
+    </nav>
+    <small>Demo commerce environment. No real payments or deliveries are processed.</small>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="modal-root"></div>
+  <script src="app.js"></script>
+</body>
+</html>
