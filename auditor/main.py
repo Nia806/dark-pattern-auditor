@@ -1,140 +1,93 @@
 import os
+from pathlib import Path
+from uuid import uuid4
+
 from dotenv import load_dotenv
-from supabase import ClientOptions, create_client
 from playwright.sync_api import sync_playwright
+from supabase import ClientOptions, create_client
 
-# 1. Load Supabase credentials
-load_dotenv()
-
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")
-
-if not SUPABASE_URL or not SUPABASE_KEY:
-    raise ValueError("Missing Supabase credentials in .env file")
-
-# 2. Connect to Supabase
-supabase = create_client(
-    SUPABASE_URL,
-    SUPABASE_KEY,
-    options=ClientOptions(storage_client_timeout=120),
-)
+from browser.actions import execute_action
+from browser.observer import observe_page
 
 BUCKET = "audit-screenshots"
 
 
-# 3. Function to capture and upload screenshots
-def upload_screenshot(page, audit_id, filename):
+def upload_screenshots(run_dir: Path, audit_id: str) -> None:
+    load_dotenv()
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_KEY")
+    if not url or not key:
+        raise ValueError(f"Missing Supabase credentials. Local captures saved in {run_dir}")
 
-    # Capture screenshot directly into memory
-    screenshot_bytes = page.screenshot(
-        full_page=True,
-        type="png"
-    )
-
-    # Define storage location
-    storage_path = f"{audit_id}/{filename}.png"
-
-    # Upload to Supabase Storage
-    response = supabase.storage.from_(BUCKET).upload(
-        path=storage_path,
-        file=screenshot_bytes,
-        file_options={
-            "content-type": "image/png",
-            "upsert": "false"
-        }
-    )
-
-    print("Screenshot uploaded successfully!")
-    print("Storage path:", storage_path)
-
-    return storage_path
-
-
-# 4. Launch Playwright
-from pathlib import Path
-from browser.observer import observe_page
-from browser.actions import execute_action
-
-# Create screenshots directory
-Path("screenshots").mkdir(exist_ok=True)
-
-with sync_playwright() as p:
-
-    browser = p.chromium.launch(
-        channel="chrome",
-        headless=True
-    )
-
-    try:
-        page = browser.new_page()
-
-    # Open a website
-    # page.goto("https://demo-dashora.vercel.app/")
-    page.goto("https://demo-dashora.vercel.app/?scenario=clean")
-
-    run_dir = Path("screenshots/clean-food")
-    home = observe_page(page, step=0, run_dir=run_dir)
-
-    food_link = next(
-        element for element in home["elements"]
-        if element["tag"] == "a" and element["label"] == "Food delivery"
-    )
-
-    result = execute_action(page, "click", food_link["id"])
-    print("Action result:", result)
-
-    page.get_by_role("link", name="Royal Biryani Feast", exact=True).wait_for(
-        state="visible", timeout=10_000
-    )
-
-    after_click = observe_page(page, step=1, run_dir=run_dir)
-    print("Current URL:", after_click["url"])
-    print("Biryani visible:", "Royal Biryani Feast" in after_click["visible_text"])
-
-    def click_and_observe(observation, label, tag, wait_for):
-        element = next(
-            item for item in observation["elements"]
-            if item["tag"] == tag and item["label"].startswith(label)
+    client = create_client(url, key, options=ClientOptions(storage_client_timeout=120))
+    bucket = client.storage.from_(BUCKET)
+    for screenshot in sorted(run_dir.glob("*.png")):
+        path = f"{audit_id}/{screenshot.name}"
+        bucket.upload(
+            path=path,
+            file=screenshot.read_bytes(),
+            file_options={"content-type": "image/png", "upsert": "false"},
         )
+        print("Uploaded:", path)
+
+
+def run_clean_journey(page, run_dir: Path) -> None:
+    page.goto("https://demo-dashora.vercel.app/?scenario=clean")
+    page.get_by_role("link", name="Food delivery", exact=True).wait_for(timeout=10_000)
+    print("Website title:", page.title())
+    observation = observe_page(page, step=0, run_dir=run_dir)
+
+    def click_and_observe(label, tag, expected):
+        nonlocal observation
+        element = next(
+            (item for item in observation["elements"]
+             if item["tag"] == tag and item["label"].startswith(label)),
+            None,
+        )
+        if element is None:
+            raise RuntimeError(f"Missing {label} at step {observation['step']}")
 
         result = execute_action(page, "click", element["id"])
         print(f"{label}: {result}")
         if not result["success"]:
             raise RuntimeError(result["error"])
 
-        wait_for.wait_for(state="visible", timeout=10_000)
-        return observe_page(page, step=observation["step"] + 1, run_dir=run_dir)
+        expected.wait_for(state="visible", timeout=10_000)
+        observation = observe_page(page, step=observation["step"] + 1, run_dir=run_dir)
 
-    product = click_and_observe(
-        after_click, "Royal Biryani Feast", "a",
+    click_and_observe(
+        "Food delivery", "a",
+        page.get_by_role("link", name="Royal Biryani Feast", exact=True),
+    )
+    click_and_observe(
+        "Royal Biryani Feast", "a",
         page.get_by_role("button", name="Add to bag"),
     )
-    added = click_and_observe(
-        product, "Add to bag", "button",
-        page.get_by_role("link", name="Bag 1"),
+    click_and_observe(
+        "Add to bag", "button",
+        page.get_by_role("link", name="Bag 1", exact=True),
     )
-    bag = click_and_observe(
-        added, "Bag", "a",
-        page.locator(".summary-total"),
-    )
+    click_and_observe("Bag", "a", page.locator(".summary-total"))
 
     total = page.locator(".summary-total").inner_text()
     print("Bag total:", total)
-    assert "₹338" in total, f"Expected ₹338, got {total}"
+    if "₹338" not in total:
+        raise AssertionError(f"Expected ₹338, got {total}")
 
-        page.goto(url, wait_until="networkidle")
 
-        print("Website title:", page.title())
+def main():
+    audit_id = uuid4().hex
+    run_dir = Path("screenshots") / audit_id
+    print("Local captures:", run_dir)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            run_clean_journey(browser.new_page(), run_dir)
+        finally:
+            browser.close()
 
-    # # Take a screenshot
-    # page.screenshot(
-    #     path="screenshots/first_page.png",
-    #     full_page=True
-    # )
+    upload_screenshots(run_dir, audit_id)
 
-    # observation = observe_page(page, step=0, run_dir=Path("screenshots/default"))
-    # print("Prices:", observation["prices"])
-    # print("Interactive elements:", len(observation["elements"]))
 
-    finally:
-        browser.close()
+if __name__ == "__main__":
+    main()
