@@ -1,5 +1,7 @@
 import json
 import os
+import base64
+from pathlib import Path
 
 from openai import OpenAI
 
@@ -15,11 +17,14 @@ class Navigator:
         if provider == "openrouter":
             key_name = "OPENROUTER_API_KEY"
             base_url = "https://openrouter.ai/api/v1"
+        elif provider == "gemini":
+            key_name = "GEMINI_API_KEY"
+            base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
         elif provider == "openai":
             key_name = "OPENAI_API_KEY"
             base_url = "https://api.openai.com/v1"
         else:
-            raise ValueError("Set LLM_PROVIDER to openrouter or openai")
+            raise ValueError("Set LLM_PROVIDER to gemini, openrouter or openai")
 
         api_key = os.getenv(key_name)
         if not api_key:
@@ -41,8 +46,12 @@ class Navigator:
             "recent_actions": history[-5:],
         }
 
+        screenshot = Path(observation["screenshot"]).read_bytes()
+        image_base64 = base64.b64encode(screenshot).decode("ascii")
+
         response = self.client.chat.completions.create(
             model=self.model,
+            response_format={"type": "json_object"},
             messages=[
                 {
                     "role": "system",
@@ -56,7 +65,21 @@ class Navigator:
                         "page confirms the goal. Never place an order."
                     ),
                 },
-                {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)},
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": json.dumps(prompt, ensure_ascii=False),
+                        },
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:image/png;base64,{image_base64}"
+                            },
+                        },
+                    ],
+                },
             ],
         )
 

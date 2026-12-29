@@ -14,7 +14,9 @@ def observe_page(page: Page, step: int, run_dir: Path) -> dict:
 
     page_details = page.evaluate("""
         () => {
-            const controls = document.querySelectorAll(
+            const dialog = document.querySelector('[role="dialog"]');
+            const scope = dialog || document;
+            const controls = scope.querySelectorAll(
                 'a[href], button, input, select, textarea, [role="button"]'
             );
             window.__auditElements = new Map();
@@ -48,6 +50,7 @@ def observe_page(page: Page, step: int, run_dir: Path) -> dict:
             }
 
             return {
+                popup_open: Boolean(dialog),
                 url: location.href,
                 title: document.title,
                 visible_text: document.body.innerText,
